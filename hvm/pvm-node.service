@@ -11,13 +11,13 @@ Type=simple
 User=root
 Group=root
 
-# Set working directory to where node.py lives
+# Working directory - node.py resolves .env relative to its own location
 WorkingDirectory=/opt/pvm
 
-# Load environment from .env file
+# Load environment from .env so $API_KEY etc. are available
 EnvironmentFile=-/opt/pvm/.env
 
-# Start command
+# Start command - no API key needed, auth handled by license system
 ExecStart=/usr/bin/python3 /opt/pvm/node.py
 
 # Graceful stop
@@ -27,7 +27,7 @@ ExecStop=/bin/kill -TERM $MAINPID
 Restart=on-failure
 RestartSec=5s
 
-# Logging - goes to journald (view with: journalctl -u pvm-node -f)
+# Logging - view with: journalctl -u pvm-node -f
 StandardOutput=journal
 StandardError=journal
 SyslogIdentifier=pvm-node

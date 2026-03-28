@@ -117,7 +117,6 @@ def add_headers(response):
     return response
 
 # Global config
-API_KEY: Optional[str] = None
 HOST: str = '0.0.0.0'
 PORT: int = 5000
 HEALTH_MONITOR_INTERVAL: int = 60
@@ -134,17 +133,9 @@ def signal_handler(signum, frame):
 signal.signal(signal.SIGINT, signal_handler)
 signal.signal(signal.SIGTERM, signal_handler)
 
-# Authentication decorator
-def require_api_key(f):
-    """Decorator to require API key authentication"""
-    @wraps(f)
-    def decorated_function(*args, **kwargs):
-        api_key = request.headers.get('X-API-Key') or request.args.get('api_key')
-        if not api_key or api_key != API_KEY:
-            logger.warning(f"Unauthorized access attempt from {request.remote_addr}")
-            abort(401, description="Unauthorized: Invalid or missing API key")
-        return f(*args, **kwargs)
-    return decorated_function
+# No authentication required - security handled by license system on panel side
+def no_auth(f):
+    return f
 
 # LXC command execution with enhanced error handling
 def execute_lxc(full_command: str, timeout: int = 120) -> Dict[str, Any]:
@@ -798,21 +789,8 @@ def api_health():
 
 @app.route('/api/test-connection', methods=['POST'])
 def api_test_connection():
-    """Test connection from HVM Panel - validates API key and returns node info"""
+    """Test connection from PVM Panel"""
     try:
-        # Get API key from request
-        api_key = request.headers.get('X-API-Key') or request.args.get('api_key')
-        
-        # Validate API key
-        if not api_key or api_key != API_KEY:
-            logger.warning(f"Connection test failed: Invalid API key from {request.remote_addr}")
-            return jsonify({
-                "success": False,
-                "error": "Invalid or missing API key",
-                "authenticated": False
-            }), 401
-        
-        # Get comprehensive node information
         host_stats = get_host_stats()
         containers = list_containers()
         
@@ -832,7 +810,6 @@ def api_test_connection():
             except:
                 pass
         
-        # Build response
         response = {
             "success": True,
             "authenticated": True,
@@ -869,7 +846,6 @@ def api_test_connection():
         }), 500
 
 @app.route('/api/ping', methods=['GET'])
-@require_api_key
 def api_ping():
     """Enhanced health check endpoint with detailed status"""
     try:
@@ -914,7 +890,6 @@ def api_ping():
         }), 500
 
 @app.route('/api/execute', methods=['POST'])
-@require_api_key
 def api_execute():
     """Execute LXC command with input validation"""
     try:
@@ -939,7 +914,6 @@ def api_execute():
         return jsonify({"success": False, "returncode": 1, "stdout": "", "stderr": str(e), "command": ""}), 500
 
 @app.route('/api/debug/test-execute', methods=['POST'])
-@require_api_key
 def api_debug_test_execute():
     """Debug endpoint to test command execution"""
     try:
@@ -968,7 +942,6 @@ def api_debug_test_execute():
         }), 500
 
 @app.route('/api/host/stats', methods=['GET'])
-@require_api_key
 def api_get_host_stats():
     """Get host system statistics"""
     try:
@@ -979,7 +952,6 @@ def api_get_host_stats():
         return jsonify({"error": str(e)}), 500
 
 @app.route('/api/container/stats', methods=['POST'])
-@require_api_key
 def api_get_container_stats():
     """Get container statistics"""
     try:
@@ -997,7 +969,6 @@ def api_get_container_stats():
         return jsonify({"error": str(e)}), 500
 
 @app.route('/api/container/list', methods=['GET'])
-@require_api_key
 def api_list_containers():
     """List all containers with their statuses"""
     try:
@@ -1018,7 +989,6 @@ def api_list_containers():
         return jsonify({"error": str(e)}), 500
 
 @app.route('/api/container/start', methods=['POST'])
-@require_api_key
 def api_start_container():
     """Start a container"""
     try:
@@ -1038,7 +1008,6 @@ def api_start_container():
         return jsonify({"success": False, "error": str(e)}), 500
 
 @app.route('/api/container/stop', methods=['POST'])
-@require_api_key
 def api_stop_container():
     """Stop a container"""
     try:
@@ -1070,7 +1039,6 @@ def api_stop_container():
         return jsonify({"success": False, "error": str(e)}), 500
 
 @app.route('/api/container/restart', methods=['POST'])
-@require_api_key
 def api_restart_container():
     """Restart a container"""
     try:
@@ -1090,7 +1058,6 @@ def api_restart_container():
         return jsonify({"success": False, "error": str(e)}), 500
 
 @app.route('/api/info', methods=['GET'])
-@require_api_key
 def api_info():
     """Get comprehensive node agent information"""
     try:
@@ -1162,7 +1129,6 @@ def api_info():
         }), 500
 
 @app.route('/api/container/delete', methods=['POST'])
-@require_api_key
 def api_delete_container():
     """Delete a container"""
     try:
@@ -1211,7 +1177,6 @@ def api_delete_container():
         return jsonify({"success": False, "error": str(e)}), 500
 
 @app.route('/api/container/exec', methods=['POST'])
-@require_api_key
 def api_container_exec():
     """Execute command inside a container"""
     try:
@@ -1242,7 +1207,6 @@ def api_container_exec():
         return jsonify({"success": False, "error": str(e)}), 500
 
 @app.route('/api/system/check', methods=['GET'])
-@require_api_key
 def api_system_check():
     """Comprehensive system health check"""
     try:
@@ -1338,7 +1302,6 @@ def api_system_check():
         }), 500
 
 @app.route('/api/validate', methods=['POST'])
-@require_api_key
 def api_validate_node():
     """Validate node configuration and capabilities - used by HVM Panel during node setup"""
     try:
@@ -1479,7 +1442,6 @@ def api_validate_node():
         }), 500
 
 @app.route('/api/container/snapshot', methods=['POST'])
-@require_api_key
 def api_container_snapshot():
     """Create, restore, or delete container snapshots"""
     try:
@@ -1654,15 +1616,15 @@ def health_monitor(interval: int = 60):
     logger.info("Health monitor stopped")
 
 if __name__ == '__main__':
-    # Load .env first
-    env_config = load_env()
+    # Resolve .env relative to this script's directory (works from any cwd)
+    _script_dir = os.path.dirname(os.path.abspath(__file__))
+    env_config = load_env(os.path.join(_script_dir, '.env'))
 
     # Argument parser (overrides .env)
     parser = argparse.ArgumentParser(
-        description=f'HVM Panel Node Agent v{VERSION}',
+        description=f'PVM Panel Node Agent v{VERSION}',
         formatter_class=argparse.RawDescriptionHelpFormatter
     )
-    parser.add_argument('--api-key', dest='api_key', help='API Key for authentication (overrides .env)')
     parser.add_argument('--port', type=int, help='Port to listen on (default: 5000, overrides .env)')
     parser.add_argument('--host', help='Host to bind (default: 0.0.0.0, overrides .env)')
     parser.add_argument('--log-level', dest='log_level', help='Log level: DEBUG, INFO, WARNING, ERROR (overrides .env)')
@@ -1675,27 +1637,21 @@ if __name__ == '__main__':
     log_file = args.log_file or env_config.get('LOG_FILE', 'node-agent.log')
     setup_logging(log_level, log_file)
 
-    # Get API key
-    API_KEY = args.api_key or env_config.get('API_KEY')
-    if not API_KEY:
-        logger.error("API_KEY is required. Set it in .env or use --api-key")
-        parser.error("API_KEY is required. Set it in .env or use --api-key")
-
     # Get host and port
     PORT = args.port or int(env_config.get('PORT', 5000))
     HOST = args.host or env_config.get('HOST', '0.0.0.0')
-    
+
     # Get monitor interval
     HEALTH_MONITOR_INTERVAL = args.monitor_interval or int(env_config.get('MONITOR_INTERVAL', 60))
 
     # Startup information
     logger.info("=" * 79)
-    logger.info(f"HVM Panel Node Agent v{VERSION}")
+    logger.info(f"PVM Panel Node Agent v{VERSION}")
     logger.info(f"Developer: {DEVELOPER}")
     logger.info("=" * 79)
     logger.info(f"Configuration:")
     logger.info(f"  - Bind Address: {HOST}:{PORT}")
-    logger.info(f"  - API Key: {API_KEY[:8]}{'*' * max(0, len(API_KEY) - 8)}")
+    logger.info(f"  - Auth: License system (no API key required)")
     logger.info(f"  - Log Level: {log_level}")
     logger.info(f"  - Log File: {log_file}")
     logger.info(f"  - Health Monitor: Every {HEALTH_MONITOR_INTERVAL}s")
