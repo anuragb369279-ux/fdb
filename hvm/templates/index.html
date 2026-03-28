@@ -1,0 +1,677 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{ panel_name }} — High-Performance VPS Management</title>
+<link rel="icon" href="{{ get_setting('favicon', '/static/img/favicon.ico') }}">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg:#060810;--bg2:#0d1117;--bg3:#161b27;--bg4:#1c2333;
+  --text:#f0f2f8;--text2:#8892a4;--text3:#4a5568;
+  --border:rgba(255,255,255,0.06);--border2:rgba(255,255,255,0.1);
+  --indigo:#6366f1;--indigo2:#818cf8;--purple:#a855f7;
+  --cyan:#06b6d4;--green:#22c55e;--yellow:#f59e0b;--red:#ef4444;
+  --glow:rgba(99,102,241,0.4);--glow2:rgba(168,85,247,0.3);
+  --font:'Inter',sans-serif;--mono:'JetBrains Mono',monospace;
+}
+html{scroll-behavior:smooth}
+body{font-family:var(--font);background:var(--bg);color:var(--text);overflow-x:hidden;line-height:1.6}
+a{text-decoration:none;color:inherit}
+::selection{background:rgba(99,102,241,0.3)}
+::-webkit-scrollbar{width:5px}
+::-webkit-scrollbar-track{background:var(--bg2)}
+::-webkit-scrollbar-thumb{background:rgba(99,102,241,0.4);border-radius:3px}
+
+/* CANVAS */
+#bg-canvas{position:fixed;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:0}
+
+/* ORBS */
+.orb{position:fixed;border-radius:50%;filter:blur(100px);pointer-events:none;z-index:0;animation:orbf 10s ease-in-out infinite}
+.o1{width:700px;height:700px;background:radial-gradient(circle,rgba(99,102,241,0.12),transparent 70%);top:-300px;left:-200px}
+.o2{width:500px;height:500px;background:radial-gradient(circle,rgba(168,85,247,0.1),transparent 70%);top:40%;right:-150px;animation-delay:-4s}
+.o3{width:400px;height:400px;background:radial-gradient(circle,rgba(6,182,212,0.08),transparent 70%);bottom:0;left:30%;animation-delay:-7s}
+@keyframes orbf{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-50px) scale(1.08)}}
+
+/* GRID */
+.grid-bg{position:fixed;inset:0;pointer-events:none;z-index:0;
+  background-image:linear-gradient(rgba(99,102,241,0.025) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(99,102,241,0.025) 1px,transparent 1px);
+  background-size:80px 80px}
+
+.wrap{position:relative;z-index:1}
+
+/* NAV */
+nav{position:fixed;top:0;left:0;right:0;z-index:100;
+  background:rgba(6,8,16,0.8);backdrop-filter:blur(24px);
+  border-bottom:1px solid var(--border);
+  padding:0 2rem;height:64px;display:flex;align-items:center;justify-content:space-between;
+  transition:all 0.3s}
+nav.scrolled{background:rgba(6,8,16,0.95);box-shadow:0 4px 30px rgba(0,0,0,0.5)}
+.nav-logo{display:flex;align-items:center;gap:0.6rem;font-weight:800;font-size:1.05rem;letter-spacing:-0.02em}
+.nav-logo-icon{width:34px;height:34px;background:linear-gradient(135deg,var(--indigo),var(--purple));
+  border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:0.85rem;
+  box-shadow:0 0 20px var(--glow)}
+.nav-links{display:flex;gap:0.25rem}
+.nav-links a{color:var(--text2);font-size:0.85rem;padding:0.45rem 0.9rem;border-radius:7px;transition:all 0.2s}
+.nav-links a:hover{color:var(--text);background:rgba(255,255,255,0.05)}
+.nav-actions{display:flex;gap:0.75rem;align-items:center}
+.btn-nav-login{color:var(--text2);font-size:0.85rem;padding:0.45rem 1rem;border-radius:7px;
+  border:1px solid var(--border2);transition:all 0.2s;font-weight:500}
+.btn-nav-login:hover{color:var(--text);background:rgba(255,255,255,0.05)}
+.btn-nav-reg{background:linear-gradient(135deg,var(--indigo),var(--purple));color:#fff;
+  font-size:0.85rem;padding:0.45rem 1.1rem;border-radius:7px;font-weight:600;
+  box-shadow:0 0 20px rgba(99,102,241,0.3);transition:all 0.3s}
+.btn-nav-reg:hover{box-shadow:0 0 35px rgba(99,102,241,0.5);transform:translateY(-1px)}
+
+/* HERO */
+.hero{min-height:100vh;display:flex;flex-direction:column;align-items:center;
+  justify-content:center;text-align:center;padding:8rem 2rem 5rem;position:relative}
+.hero-eyebrow{display:inline-flex;align-items:center;gap:0.5rem;
+  background:rgba(99,102,241,0.08);border:1px solid rgba(99,102,241,0.2);
+  border-radius:30px;padding:0.35rem 1.1rem;font-size:0.78rem;color:var(--indigo2);
+  margin-bottom:2rem;animation:fadeUp 0.8s ease both}
+.hero-eyebrow .live{width:7px;height:7px;background:var(--green);border-radius:50%;
+  box-shadow:0 0 8px var(--green);animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:0.5;transform:scale(1.4)}}
+.hero-title{font-size:clamp(3.5rem,9vw,6.5rem);font-weight:900;letter-spacing:-0.04em;
+  line-height:1.0;margin-bottom:1.75rem;animation:fadeUp 0.8s ease 0.1s both}
+.hero-title .t1{display:block;color:var(--text)}
+.hero-title .t2{display:block;background:linear-gradient(135deg,var(--indigo2) 0%,var(--purple) 50%,var(--cyan) 100%);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;
+  background-size:200% auto;animation:gradShift 4s linear infinite}
+@keyframes gradShift{0%{background-position:0% center}100%{background-position:200% center}}
+.hero-sub{font-size:1.15rem;color:var(--text2);max-width:560px;margin:0 auto 2.5rem;
+  line-height:1.75;animation:fadeUp 0.8s ease 0.2s both}
+.hero-cta{display:flex;gap:1rem;justify-content:center;flex-wrap:wrap;
+  margin-bottom:4rem;animation:fadeUp 0.8s ease 0.3s both}
+.btn-hero-primary{background:linear-gradient(135deg,var(--indigo),var(--purple));color:#fff;
+  padding:0.9rem 2.25rem;border-radius:12px;font-weight:700;font-size:0.95rem;
+  box-shadow:0 0 40px rgba(99,102,241,0.35);transition:all 0.3s;
+  display:inline-flex;align-items:center;gap:0.6rem;border:none;cursor:pointer}
+.btn-hero-primary:hover{transform:translateY(-3px);box-shadow:0 0 60px rgba(99,102,241,0.55)}
+.btn-hero-outline{background:rgba(255,255,255,0.04);color:var(--text2);
+  padding:0.9rem 2.25rem;border-radius:12px;font-weight:600;font-size:0.95rem;
+  border:1px solid var(--border2);transition:all 0.3s;
+  display:inline-flex;align-items:center;gap:0.6rem}
+.btn-hero-outline:hover{background:rgba(255,255,255,0.08);color:var(--text);transform:translateY(-2px)}
+
+/* HERO STATS */
+.hero-stats{display:flex;gap:3rem;justify-content:center;flex-wrap:wrap;
+  animation:fadeUp 0.8s ease 0.4s both}
+.hstat{text-align:center}
+.hstat-num{font-size:2.2rem;font-weight:900;letter-spacing:-0.03em;
+  background:linear-gradient(135deg,var(--indigo2),var(--purple));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.hstat-label{font-size:0.78rem;color:var(--text3);margin-top:0.2rem;text-transform:uppercase;letter-spacing:0.05em}
+
+/* SCROLL HINT */
+.scroll-hint{position:absolute;bottom:2.5rem;left:50%;transform:translateX(-50%);
+  display:flex;flex-direction:column;align-items:center;gap:0.4rem;
+  color:var(--text3);font-size:0.72rem;animation:bounce 2.5s infinite}
+@keyframes bounce{0%,100%{transform:translateX(-50%) translateY(0)}50%{transform:translateX(-50%) translateY(10px)}}
+
+/* MARQUEE */
+.marquee-wrap{overflow:hidden;border-top:1px solid var(--border);border-bottom:1px solid var(--border);
+  background:var(--bg2);padding:1rem 0}
+.marquee-track{display:flex;gap:3rem;animation:marquee 20s linear infinite;width:max-content}
+.marquee-track:hover{animation-play-state:paused}
+.marquee-item{display:flex;align-items:center;gap:0.5rem;color:var(--text3);font-size:0.82rem;white-space:nowrap}
+.marquee-item i{color:var(--indigo2)}
+@keyframes marquee{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+
+/* SECTIONS */
+section{padding:6rem 2rem;max-width:1100px;margin:0 auto}
+.section-label{font-size:0.75rem;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;
+  color:var(--indigo2);margin-bottom:0.75rem}
+.section-title{font-size:clamp(2rem,4vw,3rem);font-weight:800;letter-spacing:-0.03em;margin-bottom:1rem}
+.section-sub{font-size:1rem;color:var(--text2);max-width:560px;line-height:1.7}
+
+/* FEATURE CARDS */
+.feat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:1.25rem;margin-top:3rem}
+.feat-card{background:var(--bg2);border:1px solid var(--border);border-radius:16px;
+  padding:2rem;position:relative;overflow:hidden;transition:all 0.4s;cursor:default}
+.feat-card::before{content:'';position:absolute;inset:0;
+  background:radial-gradient(circle at 30% 20%,rgba(99,102,241,0.06),transparent 60%);
+  opacity:0;transition:opacity 0.4s}
+.feat-card:hover{border-color:rgba(99,102,241,0.25);transform:translateY(-6px);
+  box-shadow:0 20px 60px rgba(0,0,0,0.4),0 0 0 1px rgba(99,102,241,0.1)}
+.feat-card:hover::before{opacity:1}
+.feat-icon{width:52px;height:52px;border-radius:14px;display:flex;align-items:center;
+  justify-content:center;font-size:1.3rem;margin-bottom:1.25rem;position:relative;z-index:1}
+.feat-title{font-weight:700;font-size:1.05rem;margin-bottom:0.6rem;position:relative;z-index:1}
+.feat-desc{font-size:0.875rem;color:var(--text2);line-height:1.65;position:relative;z-index:1}
+.feat-tag{display:inline-block;margin-top:1rem;font-size:0.72rem;font-weight:600;
+  padding:0.2rem 0.6rem;border-radius:5px;position:relative;z-index:1}
+
+/* DASHBOARD PREVIEW */
+.preview-wrap{position:relative;margin-top:3rem}
+.preview-glow{position:absolute;inset:-40px;background:radial-gradient(ellipse at 50% 50%,rgba(99,102,241,0.15),transparent 70%);pointer-events:none}
+.preview-frame{background:var(--bg2);border:1px solid rgba(99,102,241,0.2);border-radius:20px;
+  overflow:hidden;box-shadow:0 40px 100px rgba(0,0,0,0.6),0 0 0 1px rgba(99,102,241,0.1)}
+.preview-bar{background:var(--bg3);padding:0.75rem 1.25rem;display:flex;align-items:center;gap:0.75rem;
+  border-bottom:1px solid var(--border)}
+.preview-dots{display:flex;gap:6px}
+.pd{width:11px;height:11px;border-radius:50%}
+.pd.r{background:#ff5f57}.pd.y{background:#febc2e}.pd.g{background:#28c840}
+.preview-url{flex:1;background:rgba(255,255,255,0.04);border:1px solid var(--border);
+  border-radius:6px;padding:0.3rem 0.75rem;font-size:0.75rem;color:var(--text3);font-family:var(--mono)}
+.preview-body{padding:1.5rem;display:grid;grid-template-columns:200px 1fr;gap:1rem;min-height:320px}
+.preview-sidebar{background:var(--bg3);border-radius:10px;padding:1rem;display:flex;flex-direction:column;gap:0.4rem}
+.ps-logo{display:flex;align-items:center;gap:0.5rem;font-weight:700;font-size:0.85rem;margin-bottom:0.75rem;padding-bottom:0.75rem;border-bottom:1px solid var(--border)}
+.ps-logo-icon{width:24px;height:24px;background:linear-gradient(135deg,var(--indigo),var(--purple));border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:0.6rem}
+.ps-item{padding:0.4rem 0.6rem;border-radius:6px;font-size:0.75rem;color:var(--text2);display:flex;align-items:center;gap:0.5rem}
+.ps-item.active{background:rgba(99,102,241,0.15);color:var(--indigo2)}
+.ps-item i{width:14px;font-size:0.7rem}
+.preview-main{display:flex;flex-direction:column;gap:0.75rem}
+.pm-header{font-size:0.9rem;font-weight:700;color:var(--text)}
+.pm-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:0.6rem}
+.pm-stat{background:var(--bg3);border-radius:8px;padding:0.75rem;border:1px solid var(--border)}
+.pm-stat-val{font-size:1.1rem;font-weight:800;color:var(--indigo2)}
+.pm-stat-label{font-size:0.65rem;color:var(--text3);margin-top:0.2rem}
+.pm-vps{background:var(--bg3);border-radius:8px;padding:0.75rem;border:1px solid var(--border)}
+.pm-vps-row{display:flex;align-items:center;justify-content:space-between;padding:0.4rem 0;border-bottom:1px solid var(--border);font-size:0.75rem}
+.pm-vps-row:last-child{border-bottom:none}
+.pm-status{display:inline-flex;align-items:center;gap:0.3rem;font-size:0.7rem;font-weight:600;padding:0.15rem 0.5rem;border-radius:4px}
+.pm-status.run{background:rgba(34,197,94,0.1);color:var(--green)}
+.pm-status.stop{background:rgba(239,68,68,0.1);color:var(--red)}
+
+/* PRICING */
+.pricing-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:1.5rem;margin-top:3rem}
+.price-card{background:var(--bg2);border:1px solid var(--border);border-radius:20px;padding:2rem;
+  position:relative;transition:all 0.3s}
+.price-card.featured{border-color:rgba(99,102,241,0.4);background:linear-gradient(135deg,rgba(99,102,241,0.08),rgba(168,85,247,0.05));
+  box-shadow:0 0 40px rgba(99,102,241,0.1)}
+.price-badge{position:absolute;top:-12px;left:50%;transform:translateX(-50%);
+  background:linear-gradient(135deg,var(--indigo),var(--purple));color:#fff;
+  font-size:0.72rem;font-weight:700;padding:0.25rem 1rem;border-radius:20px;white-space:nowrap}
+.price-name{font-weight:700;font-size:1rem;margin-bottom:0.5rem}
+.price-amount{font-size:2.5rem;font-weight:900;letter-spacing:-0.03em;margin:1rem 0}
+.price-amount span{font-size:1rem;font-weight:400;color:var(--text2)}
+.price-features{list-style:none;display:flex;flex-direction:column;gap:0.6rem;margin:1.5rem 0;font-size:0.875rem;color:var(--text2)}
+.price-features li{display:flex;align-items:center;gap:0.5rem}
+.price-features li i{color:var(--green);width:16px}
+.price-btn{width:100%;padding:0.75rem;border-radius:10px;font-weight:700;font-size:0.875rem;
+  border:none;cursor:pointer;transition:all 0.3s;display:flex;align-items:center;justify-content:center;gap:0.5rem}
+.price-btn.primary{background:linear-gradient(135deg,var(--indigo),var(--purple));color:#fff;
+  box-shadow:0 0 25px rgba(99,102,241,0.3)}
+.price-btn.primary:hover{box-shadow:0 0 40px rgba(99,102,241,0.5);transform:translateY(-2px)}
+.price-btn.outline{background:transparent;color:var(--text2);border:1px solid var(--border2)}
+.price-btn.outline:hover{background:rgba(255,255,255,0.05);color:var(--text)}
+
+/* TESTIMONIALS */
+.testi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:1.25rem;margin-top:3rem}
+.testi-card{background:var(--bg2);border:1px solid var(--border);border-radius:16px;padding:1.5rem;transition:all 0.3s}
+.testi-card:hover{border-color:rgba(99,102,241,0.2);transform:translateY(-3px)}
+.testi-stars{color:var(--yellow);font-size:0.85rem;margin-bottom:1rem}
+.testi-text{font-size:0.875rem;color:var(--text2);line-height:1.7;margin-bottom:1.25rem}
+.testi-author{display:flex;align-items:center;gap:0.75rem}
+.testi-avatar{width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:0.85rem}
+.testi-name{font-weight:600;font-size:0.875rem}
+.testi-role{font-size:0.75rem;color:var(--text3)}
+
+/* CTA SECTION */
+.cta-section{background:linear-gradient(135deg,rgba(99,102,241,0.1),rgba(168,85,247,0.08));
+  border:1px solid rgba(99,102,241,0.2);border-radius:24px;padding:4rem 2rem;text-align:center;
+  position:relative;overflow:hidden;margin:0 2rem 6rem}
+.cta-section::before{content:'';position:absolute;top:-50%;left:-50%;width:200%;height:200%;
+  background:radial-gradient(ellipse at center,rgba(99,102,241,0.08),transparent 60%);pointer-events:none}
+.cta-title{font-size:clamp(2rem,4vw,3rem);font-weight:900;letter-spacing:-0.03em;margin-bottom:1rem;position:relative;z-index:1}
+.cta-sub{color:var(--text2);font-size:1rem;margin-bottom:2.5rem;position:relative;z-index:1}
+.cta-actions{display:flex;gap:1rem;justify-content:center;flex-wrap:wrap;position:relative;z-index:1}
+
+/* FOOTER */
+footer{background:var(--bg2);border-top:1px solid var(--border);padding:3rem 2rem 2rem}
+.footer-inner{max-width:1100px;margin:0 auto}
+.footer-top{display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:3rem;margin-bottom:3rem}
+.footer-brand{font-weight:800;font-size:1.05rem;display:flex;align-items:center;gap:0.6rem;margin-bottom:1rem}
+.footer-brand-icon{width:32px;height:32px;background:linear-gradient(135deg,var(--indigo),var(--purple));
+  border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:0.8rem;
+  box-shadow:0 0 15px var(--glow)}
+.footer-desc{font-size:0.85rem;color:var(--text3);line-height:1.7;max-width:280px}
+.footer-col-title{font-weight:700;font-size:0.85rem;margin-bottom:1rem;color:var(--text)}
+.footer-links{list-style:none;display:flex;flex-direction:column;gap:0.5rem}
+.footer-links a{font-size:0.82rem;color:var(--text3);transition:color 0.2s}
+.footer-links a:hover{color:var(--indigo2)}
+.footer-bottom{display:flex;align-items:center;justify-content:space-between;
+  padding-top:2rem;border-top:1px solid var(--border);font-size:0.8rem;color:var(--text3);flex-wrap:wrap;gap:1rem}
+.footer-badges{display:flex;gap:0.75rem}
+.fbadge{background:rgba(255,255,255,0.04);border:1px solid var(--border);border-radius:6px;
+  padding:0.25rem 0.6rem;font-size:0.72rem;color:var(--text3);display:flex;align-items:center;gap:0.3rem}
+
+/* ANIMATIONS */
+@keyframes fadeUp{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:translateY(0)}}
+.reveal{opacity:0;transform:translateY(30px);transition:opacity 0.7s ease,transform 0.7s ease}
+.reveal.visible{opacity:1;transform:translateY(0)}
+
+@media(max-width:768px){
+  .nav-links{display:none}
+  .preview-body{grid-template-columns:1fr}
+  .preview-sidebar{display:none}
+  .footer-top{grid-template-columns:1fr 1fr}
+  .hero-stats{gap:1.5rem}
+}
+</style>
+</head>
+<body>
+    <canvas id="pvm-particles"></canvas>
+    <div class="pvm-orb pvm-orb-1"></div>
+    <div class="pvm-orb pvm-orb-2"></div>
+    <div class="pvm-orb pvm-orb-3"></div>
+    <div class="pvm-grid"></div>
+
+<canvas id="bg-canvas"></canvas>
+<div class="orb o1"></div><div class="orb o2"></div><div class="orb o3"></div>
+<div class="grid-bg"></div>
+
+<div class="wrap">
+<!-- NAV -->
+<nav id="nav">
+  <div class="nav-logo">
+    <div class="nav-logo-icon"><i class="fas fa-server"></i></div>
+    {{ panel_name }}
+  </div>
+  <div class="nav-links">
+    <a href="#features">Features</a>
+    <a href="#preview">Preview</a>
+    <a href="#pricing">Pricing</a>
+    <a href="#testimonials">Reviews</a>
+  </div>
+  <div class="nav-actions">
+    {% if current_user.is_authenticated %}
+    <a href="{{ url_for('dashboard') }}" class="btn-nav-reg"><i class="fas fa-tachometer-alt"></i> Dashboard</a>
+    {% else %}
+    <a href="{{ url_for('login') }}" class="btn-nav-login">Sign In</a>
+    <a href="{{ url_for('register') }}" class="btn-nav-reg"><i class="fas fa-bolt"></i> Get Started</a>
+    {% endif %}
+  </div>
+</nav>
+
+<!-- HERO -->
+<div class="hero">
+  <div class="hero-eyebrow">
+    <span class="live"></span>
+    v1.0-PRO-ULTIMATE · Now with 24/7 watchdog & auto-restart
+  </div>
+  <h1 class="hero-title">
+    <span class="t1">High-Performance</span>
+    <span class="t2">VPS Management</span>
+  </h1>
+  <p class="hero-sub">Deploy and manage LXC containers with ease. Real-time monitoring, port forwarding, web console, multi-node support — all in one beautiful panel.</p>
+  <div class="hero-cta">
+    {% if current_user.is_authenticated %}
+    <a href="{{ url_for('dashboard') }}" class="btn-hero-primary"><i class="fas fa-rocket"></i> Go to Dashboard</a>
+    {% else %}
+    <a href="{{ url_for('register') }}" class="btn-hero-primary"><i class="fas fa-user-plus"></i> Create Account — Free</a>
+    <a href="{{ url_for('login') }}" class="btn-hero-outline"><i class="fas fa-sign-in-alt"></i> Sign In</a>
+    {% endif %}
+  </div>
+  <div class="hero-stats">
+    <div class="hstat"><div class="hstat-num">100%</div><div class="hstat-label">Open Source</div></div>
+    <div class="hstat"><div class="hstat-num">LXC</div><div class="hstat-label">Container Native</div></div>
+    <div class="hstat"><div class="hstat-num">24/7</div><div class="hstat-label">Auto-Restart</div></div>
+    <div class="hstat"><div class="hstat-num">∞</div><div class="hstat-label">VPS Containers</div></div>
+  </div>
+  <div class="scroll-hint"><span>Scroll to explore</span><i class="fas fa-chevron-down"></i></div>
+</div>
+
+<!-- MARQUEE -->
+<div class="marquee-wrap">
+  <div class="marquee-track">
+    <span class="marquee-item"><i class="fas fa-server"></i> LXC Containers</span>
+    <span class="marquee-item"><i class="fas fa-terminal"></i> Web Console</span>
+    <span class="marquee-item"><i class="fas fa-plug"></i> Port Forwarding</span>
+    <span class="marquee-item"><i class="fas fa-chart-line"></i> Real-time Stats</span>
+    <span class="marquee-item"><i class="fas fa-network-wired"></i> Multi-Node</span>
+    <span class="marquee-item"><i class="fas fa-shield-halved"></i> Auto-Suspend</span>
+    <span class="marquee-item"><i class="fas fa-database"></i> Auto Backups</span>
+    <span class="marquee-item"><i class="fas fa-fire"></i> Firewall Rules</span>
+    <span class="marquee-item"><i class="fas fa-key"></i> API Access</span>
+    <span class="marquee-item"><i class="fas fa-bell"></i> Notifications</span>
+    <span class="marquee-item"><i class="fas fa-users"></i> Multi-User</span>
+    <span class="marquee-item"><i class="fas fa-clock"></i> Expiration System</span>
+    <!-- duplicate for seamless loop -->
+    <span class="marquee-item"><i class="fas fa-server"></i> LXC Containers</span>
+    <span class="marquee-item"><i class="fas fa-terminal"></i> Web Console</span>
+    <span class="marquee-item"><i class="fas fa-plug"></i> Port Forwarding</span>
+    <span class="marquee-item"><i class="fas fa-chart-line"></i> Real-time Stats</span>
+    <span class="marquee-item"><i class="fas fa-network-wired"></i> Multi-Node</span>
+    <span class="marquee-item"><i class="fas fa-shield-halved"></i> Auto-Suspend</span>
+    <span class="marquee-item"><i class="fas fa-database"></i> Auto Backups</span>
+    <span class="marquee-item"><i class="fas fa-fire"></i> Firewall Rules</span>
+    <span class="marquee-item"><i class="fas fa-key"></i> API Access</span>
+    <span class="marquee-item"><i class="fas fa-bell"></i> Notifications</span>
+    <span class="marquee-item"><i class="fas fa-users"></i> Multi-User</span>
+    <span class="marquee-item"><i class="fas fa-clock"></i> Expiration System</span>
+  </div>
+</div>
+
+<!-- FEATURES -->
+<section id="features" class="reveal">
+  <div class="section-label">Features</div>
+  <h2 class="section-title">Everything you need</h2>
+  <p class="section-sub">A complete VPS management solution built for hosting providers and power users.</p>
+  <div class="feat-grid">
+    <div class="feat-card">
+      <div class="feat-icon" style="background:rgba(99,102,241,0.12);color:var(--indigo2);box-shadow:0 0 20px rgba(99,102,241,0.15)"><i class="fas fa-bolt"></i></div>
+      <div class="feat-title">Instant Deployment</div>
+      <div class="feat-desc">Create LXC containers in seconds. Choose from Ubuntu, Debian, Alpine and more. Auto-configures SSH, networking, and resource limits.</div>
+      <span class="feat-tag" style="background:rgba(99,102,241,0.1);color:var(--indigo2)">LXC Native</span>
+    </div>
+    <div class="feat-card">
+      <div class="feat-icon" style="background:rgba(6,182,212,0.12);color:var(--cyan);box-shadow:0 0 20px rgba(6,182,212,0.15)"><i class="fas fa-terminal"></i></div>
+      <div class="feat-title">Web Console</div>
+      <div class="feat-desc">Full browser-based SSH terminal. No client needed. Supports tmate session sharing and sshx for collaborative access.</div>
+      <span class="feat-tag" style="background:rgba(6,182,212,0.1);color:var(--cyan)">SSH + tmate + sshx</span>
+    </div>
+    <div class="feat-card">
+      <div class="feat-icon" style="background:rgba(245,158,11,0.12);color:var(--yellow);box-shadow:0 0 20px rgba(245,158,11,0.15)"><i class="fas fa-plug"></i></div>
+      <div class="feat-title">Port Forwarding</div>
+      <div class="feat-desc">Easy TCP/UDP port mapping with per-user quotas. LXC proxy devices for zero-overhead forwarding. Manage all ports from one dashboard.</div>
+      <span class="feat-tag" style="background:rgba(245,158,11,0.1);color:var(--yellow)">TCP + UDP</span>
+    </div>
+    <div class="feat-card">
+      <div class="feat-icon" style="background:rgba(239,68,68,0.12);color:var(--red);box-shadow:0 0 20px rgba(239,68,68,0.15)"><i class="fas fa-chart-line"></i></div>
+      <div class="feat-title">Real-time Monitoring</div>
+      <div class="feat-desc">Live CPU, RAM, disk, and network graphs. Auto-suspend on high usage. Watchdog restarts containers that crash unexpectedly.</div>
+      <span class="feat-tag" style="background:rgba(239,68,68,0.1);color:var(--red)">Live Stats</span>
+    </div>
+    <div class="feat-card">
+      <div class="feat-icon" style="background:rgba(168,85,247,0.12);color:var(--purple);box-shadow:0 0 20px rgba(168,85,247,0.15)"><i class="fas fa-network-wired"></i></div>
+      <div class="feat-title">Multi-Node Cluster</div>
+      <div class="feat-desc">Distribute VPS across multiple physical servers. Centralized management with per-node capacity tracking and health monitoring.</div>
+      <span class="feat-tag" style="background:rgba(168,85,247,0.1);color:var(--purple)">Cluster Ready</span>
+    </div>
+    <div class="feat-card">
+      <div class="feat-icon" style="background:rgba(34,197,94,0.12);color:var(--green);box-shadow:0 0 20px rgba(34,197,94,0.15)"><i class="fas fa-shield-halved"></i></div>
+      <div class="feat-title">Security & Control</div>
+      <div class="feat-desc">Per-container firewall rules, IP whitelisting, suspension system, 2FA authentication, and full audit logging.</div>
+      <span class="feat-tag" style="background:rgba(34,197,94,0.1);color:var(--green)">Enterprise Grade</span>
+    </div>
+  </div>
+</section>
+
+<!-- DASHBOARD PREVIEW -->
+<section id="preview" class="reveal" style="max-width:1100px;margin:0 auto;padding:6rem 2rem">
+  <div class="section-label">Preview</div>
+  <h2 class="section-title">Beautiful, powerful interface</h2>
+  <p class="section-sub">Clean Convoy-inspired dark UI with real-time updates and intuitive controls.</p>
+  <div class="preview-wrap">
+    <div class="preview-glow"></div>
+    <div class="preview-frame">
+      <div class="preview-bar">
+        <div class="preview-dots"><div class="pd r"></div><div class="pd y"></div><div class="pd g"></div></div>
+        <div class="preview-url">https://panel.yourdomain.com/dashboard</div>
+      </div>
+      <div class="preview-body">
+        <div class="preview-sidebar">
+          <div class="ps-logo"><div class="ps-logo-icon"><i class="fas fa-server" style="font-size:0.6rem"></i></div>PVM Panel</div>
+          <div class="ps-item active"><i class="fas fa-chart-pie"></i> Dashboard</div>
+          <div class="ps-item"><i class="fas fa-server"></i> My VPS</div>
+          <div class="ps-item"><i class="fas fa-plug"></i> Port Forwarding</div>
+          <div class="ps-item"><i class="fas fa-user"></i> Profile</div>
+          <div class="ps-item"><i class="fas fa-bell"></i> Notifications</div>
+          <div style="margin-top:auto;padding-top:1rem;border-top:1px solid var(--border)">
+            <div class="ps-item"><i class="fas fa-crown"></i> Admin</div>
+            <div class="ps-item"><i class="fas fa-cog"></i> Settings</div>
+          </div>
+        </div>
+        <div class="preview-main">
+          <div class="pm-header">Dashboard Overview</div>
+          <div class="pm-stats">
+            <div class="pm-stat"><div class="pm-stat-val" style="color:var(--green)">3</div><div class="pm-stat-label">Running VPS</div></div>
+            <div class="pm-stat"><div class="pm-stat-val" style="color:var(--indigo2)">12</div><div class="pm-stat-label">Port Forwards</div></div>
+            <div class="pm-stat"><div class="pm-stat-val" style="color:var(--yellow)">2</div><div class="pm-stat-label">Nodes Online</div></div>
+          </div>
+          <div class="pm-vps">
+            <div class="pm-vps-row"><span style="color:var(--text);font-weight:600">web-server-01</span><span class="pm-status run"><i class="fas fa-circle" style="font-size:0.5rem"></i> Running</span></div>
+            <div class="pm-vps-row"><span style="color:var(--text);font-weight:600">game-server-02</span><span class="pm-status run"><i class="fas fa-circle" style="font-size:0.5rem"></i> Running</span></div>
+            <div class="pm-vps-row"><span style="color:var(--text);font-weight:600">dev-box-03</span><span class="pm-status stop"><i class="fas fa-circle" style="font-size:0.5rem"></i> Stopped</span></div>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.6rem">
+            <div class="pm-stat">
+              <div style="font-size:0.65rem;color:var(--text3);margin-bottom:0.4rem">CPU Usage</div>
+              <div style="background:rgba(255,255,255,0.05);border-radius:4px;height:5px;overflow:hidden">
+                <div style="width:34%;height:100%;background:linear-gradient(90deg,var(--indigo),var(--purple));border-radius:4px"></div>
+              </div>
+              <div style="font-size:0.7rem;color:var(--indigo2);margin-top:0.3rem">34%</div>
+            </div>
+            <div class="pm-stat">
+              <div style="font-size:0.65rem;color:var(--text3);margin-bottom:0.4rem">RAM Usage</div>
+              <div style="background:rgba(255,255,255,0.05);border-radius:4px;height:5px;overflow:hidden">
+                <div style="width:61%;height:100%;background:linear-gradient(90deg,var(--cyan),var(--indigo));border-radius:4px"></div>
+              </div>
+              <div style="font-size:0.7rem;color:var(--cyan);margin-top:0.3rem">61%</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- PRICING -->
+<section id="pricing" class="reveal" style="max-width:1100px;margin:0 auto;padding:6rem 2rem">
+  <div class="section-label">Pricing</div>
+  <h2 class="section-title">Simple, transparent pricing</h2>
+  <p class="section-sub">Self-hosted and open source. Pay only for your server infrastructure.</p>
+  <div class="pricing-grid">
+    <div class="price-card">
+      <div class="price-name">Personal</div>
+      <div style="font-size:0.85rem;color:var(--text2);margin-bottom:0.5rem">For personal projects</div>
+      <div class="price-amount">Free<span> / forever</span></div>
+      <ul class="price-features">
+        <li><i class="fas fa-check"></i> Unlimited VPS containers</li>
+        <li><i class="fas fa-check"></i> 1 node</li>
+        <li><i class="fas fa-check"></i> Web console</li>
+        <li><i class="fas fa-check"></i> Port forwarding</li>
+        <li><i class="fas fa-check"></i> Community support</li>
+      </ul>
+      {% if current_user.is_authenticated %}
+      <a href="{{ url_for('dashboard') }}" class="price-btn outline">Go to Dashboard</a>
+      {% else %}
+      <a href="{{ url_for('register') }}" class="price-btn outline">Get Started Free</a>
+      {% endif %}
+    </div>
+    <div class="price-card featured">
+      <div class="price-badge">Most Popular</div>
+      <div class="price-name" style="color:var(--indigo2)">Pro</div>
+      <div style="font-size:0.85rem;color:var(--text2);margin-bottom:0.5rem">For hosting businesses</div>
+      <div class="price-amount" style="background:linear-gradient(135deg,var(--indigo2),var(--purple));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text">Self-hosted<span style="-webkit-text-fill-color:var(--text2)"> / your server</span></div>
+      <ul class="price-features">
+        <li><i class="fas fa-check"></i> Everything in Personal</li>
+        <li><i class="fas fa-check"></i> Unlimited nodes</li>
+        <li><i class="fas fa-check"></i> Multi-user management</li>
+        <li><i class="fas fa-check"></i> API access</li>
+        <li><i class="fas fa-check"></i> Auto-backups</li>
+        <li><i class="fas fa-check"></i> Expiration system</li>
+        <li><i class="fas fa-check"></i> Discord notifications</li>
+      </ul>
+      {% if current_user.is_authenticated %}
+      <a href="{{ url_for('dashboard') }}" class="price-btn primary">Go to Dashboard</a>
+      {% else %}
+      <a href="{{ url_for('register') }}" class="price-btn primary"><i class="fas fa-rocket"></i> Deploy Now</a>
+      {% endif %}
+    </div>
+    <div class="price-card">
+      <div class="price-name">Enterprise</div>
+      <div style="font-size:0.85rem;color:var(--text2);margin-bottom:0.5rem">For large deployments</div>
+      <div class="price-amount">Custom<span> / contact us</span></div>
+      <ul class="price-features">
+        <li><i class="fas fa-check"></i> Everything in Pro</li>
+        <li><i class="fas fa-check"></i> Custom branding</li>
+        <li><i class="fas fa-check"></i> Priority support</li>
+        <li><i class="fas fa-check"></i> Custom features</li>
+        <li><i class="fas fa-check"></i> SLA guarantee</li>
+      </ul>
+      <a href="#" class="price-btn outline">Contact Us</a>
+    </div>
+  </div>
+</section>
+
+<!-- TESTIMONIALS -->
+<section id="testimonials" class="reveal" style="max-width:1100px;margin:0 auto;padding:6rem 2rem">
+  <div class="section-label">Reviews</div>
+  <h2 class="section-title">Loved by developers</h2>
+  <p class="section-sub">Join thousands of users managing their VPS with PVM Panel.</p>
+  <div class="testi-grid">
+    <div class="testi-card">
+      <div class="testi-stars">★★★★★</div>
+      <div class="testi-text">"Finally a VPS panel that doesn't look like it was built in 2010. The real-time stats and web console are incredible. Deployed 50+ containers without any issues."</div>
+      <div class="testi-author">
+        <div class="testi-avatar" style="background:rgba(99,102,241,0.2);color:var(--indigo2)">A</div>
+        <div><div class="testi-name">Alex K.</div><div class="testi-role">Hosting Provider</div></div>
+      </div>
+    </div>
+    <div class="testi-card">
+      <div class="testi-stars">★★★★★</div>
+      <div class="testi-text">"The port forwarding system is genius. My clients can manage their own ports without touching the server. The multi-node support scales perfectly."</div>
+      <div class="testi-author">
+        <div class="testi-avatar" style="background:rgba(6,182,212,0.2);color:var(--cyan)">M</div>
+        <div><div class="testi-name">Marcus T.</div><div class="testi-role">Game Server Host</div></div>
+      </div>
+    </div>
+    <div class="testi-card">
+      <div class="testi-stars">★★★★★</div>
+      <div class="testi-text">"Set it up in 10 minutes with the install guide. The systemd service means it's truly 24/7. The watchdog auto-restarts any crashed containers. Perfect."</div>
+      <div class="testi-author">
+        <div class="testi-avatar" style="background:rgba(34,197,94,0.2);color:var(--green)">S</div>
+        <div><div class="testi-name">Sarah L.</div><div class="testi-role">DevOps Engineer</div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- CTA -->
+<div class="cta-section reveal">
+  <h2 class="cta-title">Ready to get started?</h2>
+  <p class="cta-sub">Join thousands of users managing their VPS with PVM Panel. Free, open source, self-hosted.</p>
+  <div class="cta-actions">
+    {% if current_user.is_authenticated %}
+    <a href="{{ url_for('dashboard') }}" class="btn-hero-primary"><i class="fas fa-tachometer-alt"></i> Go to Dashboard</a>
+    {% else %}
+    <a href="{{ url_for('register') }}" class="btn-hero-primary"><i class="fas fa-user-plus"></i> Create Account</a>
+    <a href="{{ url_for('login') }}" class="btn-hero-outline"><i class="fas fa-sign-in-alt"></i> Sign In</a>
+    {% endif %}
+  </div>
+</div>
+
+<!-- FOOTER -->
+<footer>
+  <div class="footer-inner">
+    <div class="footer-top">
+      <div>
+        <div class="footer-brand"><div class="footer-brand-icon"><i class="fas fa-server" style="font-size:0.8rem"></i></div>{{ panel_name }}</div>
+        <p class="footer-desc">High-performance LXC-based VPS management panel. Open source, self-hosted, built for speed.</p>
+      </div>
+      <div>
+        <div class="footer-col-title">Panel</div>
+        <ul class="footer-links">
+          {% if current_user.is_authenticated %}
+          <li><a href="{{ url_for('dashboard') }}">Dashboard</a></li>
+          <li><a href="{{ url_for('vps_list') }}">My VPS</a></li>
+          <li><a href="{{ url_for('ports_list') }}">Port Forwarding</a></li>
+          {% else %}
+          <li><a href="{{ url_for('login') }}">Sign In</a></li>
+          <li><a href="{{ url_for('register') }}">Register</a></li>
+          {% endif %}
+        </ul>
+      </div>
+      <div>
+        <div class="footer-col-title">Features</div>
+        <ul class="footer-links">
+          <li><a href="#features">LXC Containers</a></li>
+          <li><a href="#features">Web Console</a></li>
+          <li><a href="#features">Port Forwarding</a></li>
+          <li><a href="#features">Multi-Node</a></li>
+        </ul>
+      </div>
+      <div>
+        <div class="footer-col-title">Resources</div>
+        <ul class="footer-links">
+          <li><a href="/static/install-guide-pvm.html">Install Guide</a></li>
+          <li><a href="/api/v1/docs">API Docs</a></li>
+          <li><a href="/health">System Status</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>{{ get_setting('footer_text', 'Powered by PVM Panel') }} &copy; {{ now().year }} | {{ PANEL_VERSION }}</span>
+      <div class="footer-badges">
+        <span class="fbadge"><i class="fas fa-circle" style="color:var(--green);font-size:0.5rem"></i> All Systems Operational</span>
+        <span class="fbadge"><i class="fas fa-lock" style="color:var(--indigo2)"></i> Secure</span>
+        <span class="fbadge"><i class="fas fa-code" style="color:var(--purple)"></i> Open Source</span>
+      </div>
+    </div>
+  </div>
+</footer>
+</div>
+
+<script>
+// PARTICLES
+const canvas = document.getElementById('bg-canvas');
+const ctx = canvas.getContext('2d');
+function resize(){canvas.width=window.innerWidth;canvas.height=window.innerHeight}
+resize();window.addEventListener('resize',resize);
+const pts=[];
+for(let i=0;i<60;i++)pts.push({x:Math.random()*canvas.width,y:Math.random()*canvas.height,
+  vx:(Math.random()-.5)*.25,vy:(Math.random()-.5)*.25,r:Math.random()*1.2+.3,
+  c:Math.random()>.5?'99,102,241':'168,85,247',o:Math.random()*.3+.05});
+function draw(){
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  pts.forEach(p=>{
+    p.x+=p.vx;p.y+=p.vy;
+    if(p.x<0||p.x>canvas.width)p.vx*=-1;
+    if(p.y<0||p.y>canvas.height)p.vy*=-1;
+    ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);
+    ctx.fillStyle=`rgba(${p.c},${p.o})`;ctx.fill();
+  });
+  pts.forEach((a,i)=>pts.slice(i+1).forEach(b=>{
+    const d=Math.hypot(a.x-b.x,a.y-b.y);
+    if(d<120){ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);
+      ctx.strokeStyle=`rgba(99,102,241,${.06*(1-d/120)})`;ctx.lineWidth=.5;ctx.stroke()}
+  }));
+  requestAnimationFrame(draw);
+}
+draw();
+
+// NAV SCROLL
+window.addEventListener('scroll',()=>{
+  document.getElementById('nav').classList.toggle('scrolled',window.scrollY>50);
+});
+
+// REVEAL
+const ro=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting)e.target.classList.add('visible')}),{threshold:.1});
+document.querySelectorAll('.reveal').forEach(el=>ro.observe(el));
+
+// SMOOTH SCROLL
+document.querySelectorAll('a[href^="#"]').forEach(a=>{
+  a.addEventListener('click',e=>{
+    const t=document.querySelector(a.getAttribute('href'));
+    if(t){e.preventDefault();t.scrollIntoView({behavior:'smooth',block:'start'})}
+  });
+});
+
+// COUNTER ANIMATION
+function counter(el,target,suffix=''){
+  let n=0;const step=target/50;
+  const t=setInterval(()=>{n=Math.min(n+step,target);el.textContent=Math.floor(n)+suffix;if(n>=target)clearInterval(t)},25);
+}
+const statsObs=new IntersectionObserver(es=>es.forEach(e=>{
+  if(e.isIntersecting){
+    e.target.querySelectorAll('.hstat-num').forEach(el=>{
+      const v=el.textContent;
+      if(v==='100%')counter(el,100,'%');
+    });
+    statsObs.unobserve(e.target);
+  }
+}),{threshold:.5});
+const hs=document.querySelector('.hero-stats');
+if(hs)statsObs.observe(hs);
+</script>
+</body>
+</html>

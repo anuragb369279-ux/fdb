@@ -1,0 +1,360 @@
+{% extends "base.html" %}
+{% block title %}RDP - {{ vps.hostname or vps.container_name }} - {{ panel_name }}{% endblock %}
+{% block header_title %}RDP Console{% endblock %}
+{% block breadcrumbs %}
+<div class="breadcrumb">
+    <a href="{{ url_for('dashboard') }}" class="breadcrumb-item">Dashboard</a>
+    <span class="breadcrumb-separator"><i class="fas fa-chevron-right"></i></span>
+    <a href="{{ url_for('vps_list') }}" class="breadcrumb-item">My VPS</a>
+    <span class="breadcrumb-separator"><i class="fas fa-chevron-right"></i></span>
+    <a href="{{ url_for('vps_detail', vps_id=vps.id) }}" class="breadcrumb-item">{{ vps.hostname or vps.container_name }}</a>
+    <span class="breadcrumb-separator"><i class="fas fa-chevron-right"></i></span>
+    <span class="breadcrumb-item active">RDP Console</span>
+</div>
+{% endblock %}
+{% block content %}
+<div class="card" style="margin-bottom:1.5rem;">
+    <div style="display:flex;align-items:center;gap:1rem;flex-wrap:wrap;">
+        <div style="width:48px;height:48px;border-radius:12px;background:#0078d4;display:flex;align-items:center;justify-content:center;">
+            <i class="fab fa-windows" style="font-size:1.5rem;color:#fff;"></i>
+        </div>
+        <div>
+            <h2 style="margin:0;">{{ vps.hostname or vps.container_name }}</h2>
+            <div style="color:var(--text-muted);font-size:0.875rem;">
+                <i class="fas fa-desktop"></i> RDP &nbsp;|&nbsp;
+                <span id="rdp-status-badge" class="badge badge-warning">Connecting...</span>
+            </div>
+        </div>
+        <div style="margin-left:auto;display:flex;gap:0.5rem;">
+            <button class="btn btn-outline btn-sm" onclick="toggleFullscreen()"><i class="fas fa-expand"></i> Fullscreen</button>
+            <button class="btn btn-outline btn-sm" onclick="reconnectRdp()"><i class="fas fa-sync"></i> Reconnect</button>
+            <a href="{{ url_for('vps_detail', vps_id=vps.id) }}" class="btn btn-outline btn-sm"><i class="fas fa-arrow-left"></i> Back</a>
+        </div>
+    </div>
+</div>
+
+<!-- Connection Info -->
+<div class="grid grid-3" style="margin-bottom:1.5rem;">
+    <div class="card" style="padding:1rem;">
+        <div style="font-size:0.75rem;color:var(--text-muted);margin-bottom:0.25rem;">RDP Host</div>
+        <div style="font-family:monospace;font-weight:600;" id="rdp-host-display">{{ rdp_host }}</div>
+    </div>
+    <div class="card" style="padding:1rem;">
+        <div style="font-size:0.75rem;color:var(--text-muted);margin-bottom:0.25rem;">RDP Port</div>
+        <div style="font-family:monospace;font-weight:600;" id="rdp-port-display">{{ rdp_port }}</div>
+    </div>
+    <div class="card" style="padding:1rem;">
+        <div style="font-size:0.75rem;color:var(--text-muted);margin-bottom:0.25rem;">OS</div>
+        <div style="font-weight:600;"><i class="fab fa-windows" style="color:#0078d4;"></i> {{ vps.os_version|replace('rdp:','') }}</div>
+    </div>
+</div>
+
+<!-- RDP Viewer (Apache Guacamole / noVNC fallback) -->
+<div class="card" style="padding:0;overflow:hidden;">
+    <!-- Tab bar -->
+    <div style="display:flex;border-bottom:1px solid var(--border-color);background:var(--bg-tertiary);">
+        <button class="rdp-tab active" onclick="showRdpTab('browser')" id="tab-browser">
+            <i class="fas fa-globe"></i> Browser RDP
+        </button>
+        <button class="rdp-tab" onclick="showRdpTab('client')" id="tab-client">
+            <i class="fas fa-download"></i> Native Client
+        </button>
+        <button class="rdp-tab" onclick="showRdpTab('credentials')" id="tab-credentials">
+            <i class="fas fa-key"></i> Credentials
+        </button>
+    </div>
+
+    <!-- Browser RDP tab (Guacamole embed) -->
+    <div id="rdp-panel-browser" style="padding:0;">
+        <div id="guac-container" style="width:100%;height:70vh;background:#1a1a2e;position:relative;display:flex;align-items:center;justify-content:center;">
+            <div id="guac-loading" style="text-align:center;color:#fff;">
+                <div style="font-size:3rem;margin-bottom:1rem;"><i class="fab fa-windows" style="color:#0078d4;"></i></div>
+                <div style="font-size:1.1rem;margin-bottom:0.5rem;">Connecting to RDP...</div>
+                <div style="font-size:0.875rem;color:#aaa;margin-bottom:1.5rem;">
+                    {{ rdp_host }}:{{ rdp_port }}
+                </div>
+                <div class="loading-spinner" style="margin:0 auto;"></div>
+                <div style="margin-top:1.5rem;font-size:0.8rem;color:#888;">
+                    Browser RDP requires Apache Guacamole to be installed on the node.<br>
+                    If not available, use the Native Client tab below.
+                </div>
+                <button class="btn btn-primary" style="margin-top:1rem;" onclick="tryGuacamole()">
+                    <i class="fas fa-plug"></i> Try Connect
+                </button>
+            </div>
+            <iframe id="guac-frame" style="display:none;width:100%;height:100%;border:none;" allowfullscreen></iframe>
+        </div>
+    </div>
+
+    <!-- Native client tab -->
+    <div id="rdp-panel-client" style="display:none;padding:2rem;">
+        <div style="max-width:600px;margin:0 auto;">
+            <h3 style="margin-bottom:1.5rem;"><i class="fas fa-desktop"></i> Connect with Native RDP Client</h3>
+
+            <div class="alert" style="background:rgba(0,120,212,0.1);border:1px solid rgba(0,120,212,0.3);border-radius:var(--border-radius-md);padding:1rem;margin-bottom:1.5rem;display:flex;gap:0.75rem;">
+                <i class="fab fa-windows" style="color:#0078d4;font-size:1.25rem;margin-top:0.1rem;"></i>
+                <div>
+                    <strong>Windows Remote Desktop</strong><br>
+                    <small style="color:var(--text-muted);">Use the built-in Remote Desktop Connection app on Windows, or download Microsoft Remote Desktop on Mac/iOS/Android.</small>
+                </div>
+            </div>
+
+            <!-- Connection string -->
+            <div class="form-group">
+                <label class="form-label">Connection Address</label>
+                <div style="display:flex;gap:0.5rem;">
+                    <input type="text" class="form-control" id="rdp-conn-string" readonly
+                           value="{{ rdp_host }}:{{ rdp_port }}" style="font-family:monospace;">
+                    <button class="btn btn-primary" onclick="copyRdpString()"><i class="fas fa-copy"></i></button>
+                </div>
+            </div>
+
+            <!-- Download .rdp file -->
+            <div class="form-group" style="margin-top:1rem;">
+                <label class="form-label">Quick Connect File</label>
+                <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+                    <button class="btn btn-primary" onclick="downloadRdpFile()">
+                        <i class="fas fa-download"></i> Download .rdp File
+                    </button>
+                    <button class="btn btn-outline" onclick="openRdpUri()">
+                        <i class="fas fa-external-link-alt"></i> Open in RDP App
+                    </button>
+                </div>
+                <small style="color:var(--text-muted);margin-top:0.5rem;display:block;">
+                    Double-click the .rdp file to connect instantly on Windows.
+                </small>
+            </div>
+
+            <!-- Steps -->
+            <div style="margin-top:1.5rem;padding:1rem;background:var(--bg-tertiary);border-radius:var(--border-radius-md);">
+                <strong style="display:block;margin-bottom:0.75rem;">How to connect:</strong>
+                <ol style="margin:0;padding-left:1.25rem;color:var(--text-muted);line-height:2;">
+                    <li>Download the .rdp file or copy the address above</li>
+                    <li>Open <strong>Remote Desktop Connection</strong> (mstsc.exe on Windows)</li>
+                    <li>Enter <code style="background:var(--bg-secondary);padding:0.1rem 0.4rem;border-radius:4px;">{{ rdp_host }}:{{ rdp_port }}</code></li>
+                    <li>Login with your Windows credentials</li>
+                </ol>
+            </div>
+        </div>
+    </div>
+
+    <!-- Credentials tab -->
+    <div id="rdp-panel-credentials" style="display:none;padding:2rem;">
+        <div style="max-width:500px;margin:0 auto;">
+            <h3 style="margin-bottom:1.5rem;"><i class="fas fa-key"></i> RDP Credentials</h3>
+            <div class="alert" style="background:rgba(245,158,11,0.1);border:1px solid rgba(245,158,11,0.3);border-radius:var(--border-radius-md);padding:1rem;margin-bottom:1.5rem;display:flex;gap:0.75rem;">
+                <i class="fas fa-exclamation-triangle" style="color:var(--accent-warning);"></i>
+                <small>These are the default credentials set during VPS creation. Change them after first login.</small>
+            </div>
+            <table style="width:100%;">
+                <tr>
+                    <td style="padding:0.75rem 0;color:var(--text-muted);width:35%;">Username</td>
+                    <td style="padding:0.75rem 0;">
+                        <div style="display:flex;gap:0.5rem;align-items:center;">
+                            <code id="rdp-user" style="background:var(--bg-tertiary);padding:0.25rem 0.75rem;border-radius:4px;">Administrator</code>
+                            <button class="btn btn-sm btn-outline" onclick="copyText('Administrator')"><i class="fas fa-copy"></i></button>
+                        </div>
+                    </td>
+                </tr>
+                <tr>
+                    <td style="padding:0.75rem 0;color:var(--text-muted);">Password</td>
+                    <td style="padding:0.75rem 0;">
+                        <div style="display:flex;gap:0.5rem;align-items:center;">
+                            <code id="rdp-pass" style="background:var(--bg-tertiary);padding:0.25rem 0.75rem;border-radius:4px;">Admin@1234</code>
+                            <button class="btn btn-sm btn-outline" onclick="copyText('Admin@1234')"><i class="fas fa-copy"></i></button>
+                        </div>
+                    </td>
+                </tr>
+                <tr>
+                    <td style="padding:0.75rem 0;color:var(--text-muted);">Host</td>
+                    <td style="padding:0.75rem 0;">
+                        <div style="display:flex;gap:0.5rem;align-items:center;">
+                            <code style="background:var(--bg-tertiary);padding:0.25rem 0.75rem;border-radius:4px;">{{ rdp_host }}:{{ rdp_port }}</code>
+                            <button class="btn btn-sm btn-outline" onclick="copyText('{{ rdp_host }}:{{ rdp_port }}')"><i class="fas fa-copy"></i></button>
+                        </div>
+                    </td>
+                </tr>
+            </table>
+
+            <div style="margin-top:1.5rem;">
+                <button class="btn btn-primary" onclick="showRdpTab('client')">
+                    <i class="fas fa-desktop"></i> Go to Connect
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="toastContainer" class="toast-container"></div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const RDP_HOST = "{{ rdp_host }}";
+const RDP_PORT = {{ rdp_port }};
+const VPS_NAME = "{{ vps.hostname or vps.container_name }}";
+
+function showRdpTab(tab) {
+    ['browser','client','credentials'].forEach(t => {
+        document.getElementById('rdp-panel-' + t).style.display = 'none';
+        document.getElementById('tab-' + t).classList.remove('active');
+    });
+    document.getElementById('rdp-panel-' + tab).style.display = 'block';
+    document.getElementById('tab-' + tab).classList.add('active');
+}
+
+function tryGuacamole() {
+    // Try to connect via Guacamole if available on the node
+    const guacUrl = `/vps/{{ vps.id }}/rdp/guacamole`;
+    const frame = document.getElementById('guac-frame');
+    const loading = document.getElementById('guac-loading');
+
+    frame.src = guacUrl;
+    frame.style.display = 'block';
+    loading.style.display = 'none';
+
+    frame.onerror = () => {
+        frame.style.display = 'none';
+        loading.style.display = 'flex';
+        loading.innerHTML = `
+            <div style="text-align:center;color:#fff;">
+                <i class="fas fa-exclamation-triangle" style="font-size:2rem;color:#f59e0b;margin-bottom:1rem;"></i>
+                <div style="margin-bottom:0.5rem;">Browser RDP not available</div>
+                <div style="font-size:0.875rem;color:#aaa;margin-bottom:1rem;">Apache Guacamole is not installed on this node.</div>
+                <button class="btn btn-primary" onclick="showRdpTab('client')">Use Native Client</button>
+            </div>`;
+    };
+}
+
+function downloadRdpFile() {
+    const content = [
+        'full address:s:' + RDP_HOST + ':' + RDP_PORT,
+        'username:s:Administrator',
+        'prompt for credentials:i:1',
+        'desktopwidth:i:1920',
+        'desktopheight:i:1080',
+        'session bpp:i:32',
+        'compression:i:1',
+        'keyboardhook:i:2',
+        'audiocapturemode:i:0',
+        'videoplaybackmode:i:1',
+        'connection type:i:7',
+        'networkautodetect:i:1',
+        'bandwidthautodetect:i:1',
+        'displayconnectionbar:i:1',
+        'enableworkspacereconnect:i:0',
+        'disable wallpaper:i:0',
+        'allow font smoothing:i:1',
+        'allow desktop composition:i:1',
+        'disable full window drag:i:1',
+        'disable menu anims:i:1',
+        'disable themes:i:0',
+        'disable cursor setting:i:0',
+        'bitmapcachepersistenable:i:1',
+        'audiomode:i:0',
+        'redirectprinters:i:1',
+        'redirectcomports:i:0',
+        'redirectsmartcards:i:1',
+        'redirectclipboard:i:1',
+        'redirectposdevices:i:0',
+        'autoreconnection enabled:i:1',
+        'authentication level:i:2',
+        'negotiate security layer:i:1',
+        'remoteapplicationmode:i:0',
+        'alternate shell:s:',
+        'shell working directory:s:',
+        'gatewayhostname:s:',
+        'gatewayusagemethod:i:4',
+        'gatewaycredentialssource:i:4',
+        'gatewayprofileusagemethod:i:0',
+        'promptcredentialonce:i:0',
+        'use redirection server name:i:0',
+        'rdgiskdcproxy:i:0',
+        'kdcproxyname:s:',
+    ].join('\r\n');
+
+    const blob = new Blob([content], { type: 'application/x-rdp' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = VPS_NAME.replace(/[^a-z0-9]/gi, '_') + '.rdp';
+    a.click();
+    showToast('RDP file downloaded', 'success');
+}
+
+function openRdpUri() {
+    window.location.href = `rdp://full%20address=s:${RDP_HOST}:${RDP_PORT}`;
+}
+
+function copyRdpString() {
+    copyText(RDP_HOST + ':' + RDP_PORT);
+}
+
+function copyText(text) {
+    navigator.clipboard.writeText(text).then(() => {
+        showToast('Copied: ' + text, 'success');
+    }).catch(() => {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        showToast('Copied!', 'success');
+    });
+}
+
+function reconnectRdp() {
+    const frame = document.getElementById('guac-frame');
+    if (frame.style.display !== 'none') {
+        frame.src = frame.src;
+        showToast('Reconnecting...', 'info');
+    }
+}
+
+function toggleFullscreen() {
+    const container = document.getElementById('guac-container');
+    if (!document.fullscreenElement) {
+        container.requestFullscreen().catch(e => showToast('Fullscreen failed: ' + e.message, 'warning'));
+    } else {
+        document.exitFullscreen();
+    }
+}
+
+function showToast(message, type = 'info') {
+    const c = document.getElementById('toastContainer');
+    const t = document.createElement('div');
+    const icons = { success: 'check-circle', danger: 'exclamation-circle', warning: 'exclamation-triangle', info: 'info-circle' };
+    t.className = `toast toast-${type}`;
+    t.innerHTML = `<i class="fas fa-${icons[type] || 'info-circle'}"></i><span>${message}</span>`;
+    c.appendChild(t);
+    setTimeout(() => { t.style.opacity = '0'; setTimeout(() => t.remove(), 300); }, 3000);
+}
+</script>
+
+<style>
+.rdp-tab {
+    padding: 0.75rem 1.25rem;
+    background: none;
+    border: none;
+    border-bottom: 2px solid transparent;
+    color: var(--text-muted);
+    cursor: pointer;
+    font-size: 0.875rem;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    transition: all 0.2s;
+}
+.rdp-tab:hover { color: var(--text-primary); background: var(--bg-secondary); }
+.rdp-tab.active { color: #0078d4; border-bottom-color: #0078d4; }
+.toast-container { position:fixed;bottom:20px;right:20px;z-index:9999;display:flex;flex-direction:column;gap:10px; }
+.toast { min-width:280px;padding:0.875rem 1rem;background:var(--bg-secondary);border-left:4px solid;border-radius:var(--border-radius-md);box-shadow:0 4px 16px rgba(0,0,0,0.2);display:flex;align-items:center;gap:0.75rem;animation:slideIn 0.3s ease;transition:opacity 0.3s; }
+.toast-success { border-left-color:var(--accent-success); } .toast-success i { color:var(--accent-success); }
+.toast-danger  { border-left-color:var(--accent-danger);  } .toast-danger  i { color:var(--accent-danger);  }
+.toast-warning { border-left-color:var(--accent-warning); } .toast-warning i { color:var(--accent-warning); }
+.toast-info    { border-left-color:var(--accent-primary); } .toast-info    i { color:var(--accent-primary); }
+@keyframes slideIn { from { opacity:0;transform:translateX(60px); } to { opacity:1;transform:translateX(0); } }
+.loading-spinner { width:36px;height:36px;border:3px solid rgba(255,255,255,0.2);border-top-color:#0078d4;border-radius:50%;animation:spin 1s linear infinite; }
+@keyframes spin { to { transform:rotate(360deg); } }
+</style>
+{% endblock %}

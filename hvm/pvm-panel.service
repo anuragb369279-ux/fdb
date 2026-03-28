@@ -1,0 +1,44 @@
+[Unit]
+Description=PVM Panel - LXC VPS Management Panel
+Documentation=https://github.com/ShadowGamerIND/pvm-panel
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=60
+StartLimitBurst=3
+
+[Service]
+Type=simple
+User=root
+Group=root
+
+# Set working directory to where hvm.py lives
+WorkingDirectory=/opt/pvm
+
+# Load environment from .env file
+EnvironmentFile=-/opt/pvm/.env
+
+# Start command
+ExecStart=/usr/bin/python3 /opt/pvm/hvm.py
+
+# Graceful stop
+ExecStop=/bin/kill -TERM $MAINPID
+
+# Restart policy
+Restart=on-failure
+RestartSec=5s
+
+# Logging - goes to journald (view with: journalctl -u pvm-panel -f)
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=pvm-panel
+
+# Resource limits
+LimitNOFILE=65536
+LimitNPROC=4096
+
+# Security hardening
+NoNewPrivileges=false
+PrivateTmp=false
+
+[Install]
+WantedBy=multi-user.target

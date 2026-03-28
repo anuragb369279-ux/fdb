@@ -1,0 +1,40 @@
+[Unit]
+Description=PVM Node Agent - LXC Container Management Agent
+Documentation=https://github.com/ShadowGamerIND/pvm-panel
+After=network-online.target lxd.service
+Wants=network-online.target
+StartLimitIntervalSec=60
+StartLimitBurst=3
+
+[Service]
+Type=simple
+User=root
+Group=root
+
+# Set working directory to where node.py lives
+WorkingDirectory=/opt/pvm
+
+# Load environment from .env file
+EnvironmentFile=-/opt/pvm/.env
+
+# Start command
+ExecStart=/usr/bin/python3 /opt/pvm/node.py
+
+# Graceful stop
+ExecStop=/bin/kill -TERM $MAINPID
+
+# Restart policy
+Restart=on-failure
+RestartSec=5s
+
+# Logging - goes to journald (view with: journalctl -u pvm-node -f)
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=pvm-node
+
+# Resource limits
+LimitNOFILE=65536
+LimitNPROC=4096
+
+[Install]
+WantedBy=multi-user.target
